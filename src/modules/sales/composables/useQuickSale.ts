@@ -1,6 +1,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/api/http'
+import type { CreditPreview } from '@/modules/inventory/partyCredit'
 import {
+  getPartyCredit,
   getProduct,
   listParties,
   listProductItems,
@@ -74,6 +76,10 @@ export function useQuickSale(
   const errors = ref<Record<string, string[]>>({})
   const originalOrder = ref<Order | null>(null)
   const createdOrder = ref<Order | null>(null)
+  const credit = ref<CreditPreview | null>(null)
+  const creditReason = ref('')
+  const creditDueDate = ref('')
+  let creditRequest = 0
   const completedOrder = ref<Order | null>(null)
   let productRequest = 0
   let itemRequest = 0
@@ -123,11 +129,11 @@ export function useQuickSale(
       lines.value.reduce((total, line) => total + lineDiscountCents(line), 0) /
       100,
   )
-  const previewPaid = computed(() =>
-    form.payment_mode === 'partial'
-      ? Math.max(0, Number(form.initial_paid_amount) || 0)
-      : previewTotal.value,
-  )
+  const previewPaid = computed(() => {
+    if (form.payment_mode === 'credit') return 0
+    if (form.payment_mode === 'partial') return Math.max(0, Number(form.initial_paid_amount) || 0)
+    return previewTotal.value
+  })
   const previewRemaining = computed(() =>
     Math.max(0, previewTotal.value - previewPaid.value),
   )
@@ -629,6 +635,33 @@ export function useQuickSale(
     }
   }
 
+  const selectedCreditParty = computed(() => customers.value.find(party => party.id === Number(form.customer_id)) ?? (originalOrder.value?.party?.id === Number(form.customer_id) ? originalOrder.value.party : null))
+  const creditProjection = computed(() => {
+    const details = credit.value
+    if (!details || details.limit === null) return null
+    const newDebt = orderId
+      ? Math.max(0, previewTotal.value - Number(originalOrder.value?.paid_amount ?? 0))
+      : Math.max(0, previewTotal.value - previewPaid.value)
+    const baseline = orderId && originalOrder.value?.party_id === Number(form.customer_id)
+      ? Number(originalOrder.value.remaining_amount) : 0
+    const projected = Math.round((Number(details.current) + Math.max(0, newDebt - baseline)) * 100) / 100
+    return { ...details, projected: projected.toFixed(2), excess: Math.max(0, projected - Number(details.limit)).toFixed(2) }
+  })
+
+  watch(() => [form.customer_id, selectedCreditParty.value?.credit_policy], async () => {
+    const request = ++creditRequest
+    const party = selectedCreditParty.value
+    credit.value = null
+    creditReason.value = ''
+    if (!party?.credit_policy) return
+    try {
+      const details = await getPartyCredit(party.id)
+      if (request === creditRequest) credit.value = details
+    } catch {
+      if (request === creditRequest) credit.value = null
+    }
+  }, { immediate: true })
+
   function validate(): boolean {
     errors.value = {}
     if (!lines.value.length) errors.value.items = ['required']
@@ -689,12 +722,14 @@ export function useQuickSale(
       await synchronizeStock()
       if (!validate()) return null
 
+      const creditOnly = form.payment_mode === 'credit'
       const paymentMethod: PaymentMethod =
         form.payment_mode === 'partial'
           ? form.partial_payment_method
-          : form.payment_mode
+          : form.payment_mode === 'card' ? 'card' : 'cash'
       if (orderId) {
         completedOrder.value = await updateOrder(orderId, {
+          ...(creditReason.value ? { credit_override_reason: creditReason.value } : {}),
           invoice_no: form.invoice_no,
           party_id: Number(form.customer_id),
           items: lines.value.map(itemPayload),
@@ -702,14 +737,26 @@ export function useQuickSale(
         return completedOrder.value
       }
 
+      const dueDate = creditOnly || form.payment_mode === 'partial' ? creditDueDate.value : ''
+      const partial = form.payment_mode === 'partial'
+      const includePayment = !creditOnly && (!!selectedCreditParty.value?.credit_policy || !!dueDate)
       const order = await createOrder({
+        ...(includePayment ? {
+          initial_payment: partial ? { mode: 'partial', amount: form.initial_paid_amount } : { mode: 'full' },
+        } : {}),
+        ...(creditReason.value ? { credit_override_reason: creditReason.value } : {}),
+        ...(dueDate ? { credit_due_date: dueDate } : {}),
         invoice_no: form.invoice_no,
         party_id: Number(form.customer_id),
         payment_method: paymentMethod,
         items: lines.value.map(itemPayload),
       })
       createdOrder.value = order
-      if (form.payment_mode === 'partial') {
+      if (creditOnly || includePayment) {
+        completedOrder.value = order
+        return order
+      }
+      if (partial) {
         await createPaidInstallment({
           source_type: 'order',
           source_id: order.id,
@@ -738,6 +785,8 @@ export function useQuickSale(
     form.payment_mode = 'cash'
     form.partial_payment_method = 'cash'
     form.initial_paid_amount = ''
+    creditReason.value = ''
+    creditDueDate.value = ''
   }
 
   watch(productSearch, () => {
@@ -774,6 +823,9 @@ export function useQuickSale(
     previewSubtotal,
     previewDiscount,
     previewPaid,
+    creditProjection,
+    creditReason,
+    creditDueDate,
     previewRemaining,
     hasMoreProducts,
     priceLocked,

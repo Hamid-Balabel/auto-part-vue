@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Plus, Printer, RotateCcw } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import DateInput from '@/components/forms/DateInput.vue'
 import FormInput from '@/components/forms/FormInput.vue'
 import SearchableSelectInput from '@/components/forms/SearchableSelectInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -40,6 +41,7 @@ const creatingCustomer = ref(false)
 const customerErrors = ref<Record<string, string[]>>({})
 const canCreateCustomer = computed(() => can('create-party'))
 const canRecordPayment = computed(() => can('create-installment'))
+const creditOnly = computed(() => !editing.value && sale.form.payment_mode === 'credit')
 const customerOptions = computed(() =>
   sale.customers.value.map((customer) => ({
     value: customer.id,
@@ -52,7 +54,7 @@ const canSubmit = computed(
     Boolean(sale.form.customer_id) &&
     !sale.hasStockConflicts.value &&
     !sale.syncingStock.value &&
-    (editing.value || canRecordPayment.value),
+    (editing.value || creditOnly.value || canRecordPayment.value),
 )
 
 async function scanProduct(value: string) {
@@ -76,7 +78,7 @@ function firstError(field: string) {
 }
 
 async function submitSale() {
-  if (!editing.value && !canRecordPayment.value) return
+  if (!editing.value && !creditOnly.value && !canRecordPayment.value) return
   try {
     const order = await sale.submit()
     if (!order) {
@@ -85,9 +87,11 @@ async function submitSale() {
       return
     }
     toast.success(
-      editing.value
-        ? t('sales.orderUpdated')
-        : t('sales.quickSaleSuccess', { invoice: order.invoice_no }),
+      order.credit_warning?.policy === 'warn'
+        ? t('debtAging.warning', { projected: order.credit_warning.projected, excess: order.credit_warning.excess })
+        : editing.value
+          ? t('sales.orderUpdated')
+          : t('sales.quickSaleSuccess', { invoice: order.invoice_no }),
     )
     if (editing.value)
       await router.push({ name: 'orders.show', params: { id: order.id } })
@@ -304,12 +308,12 @@ onMounted(async () => {
               :method="sale.form.partial_payment_method"
               :total="sale.previewTotal.value"
               :remaining="sale.previewRemaining.value"
-              :error="firstError('amount')"
+              :error="firstError('amount') || firstError('initial_payment.amount')"
               @update:amount="sale.form.initial_paid_amount = $event"
               @update:method="sale.form.partial_payment_method = $event"
             />
             <div
-              v-if="!canRecordPayment"
+              v-if="!creditOnly && !canRecordPayment"
               class="rounded-[var(--radius-lg)] border border-danger/25 bg-danger-soft p-3 text-sm text-danger"
             >
               {{ t('sales.paymentPermissionRequired') }}
@@ -336,6 +340,18 @@ onMounted(async () => {
               >
             </div>
           </template>
+          <DateInput v-if="!editing && canRecordPayment && (creditOnly || sale.form.payment_mode === 'partial')"
+            id="quick-sale-credit-due" v-model="sale.creditDueDate.value" :label="t('debtAging.due_date')" :error="firstError('credit_due_date')" />
+          <div v-if="sale.creditProjection.value" class="grid gap-2 rounded-[var(--radius-lg)] border border-border bg-surface p-3 text-sm">
+            <div>{{ t('debtAging.limit') }} · <MoneyDisplay currency="EGP" :value="sale.creditProjection.value.limit" /></div>
+            <div>{{ t('debtAging.current') }} · <MoneyDisplay currency="EGP" :value="sale.creditProjection.value.current" /></div>
+            <div>{{ t('debtAging.projected') }} · <MoneyDisplay currency="EGP" :value="sale.creditProjection.value.projected" /></div>
+            <div v-if="Number(sale.creditProjection.value.excess) > 0" class="text-warning">
+              {{ t('debtAging.excess') }} · <MoneyDisplay currency="EGP" :value="sale.creditProjection.value.excess" />
+            </div>
+          </div>
+          <FormInput v-if="can('override-credit-party') && ((sale.creditProjection.value?.policy === 'block' && Number(sale.creditProjection.value.excess) > 0) || firstError('credit_override_reason'))"
+            id="quick-sale-credit-reason" v-model="sale.creditReason.value" :label="t('debtAging.reason')" maxlength="1500" :error="firstError('credit_override_reason')" />
           <div
             v-if="!canOverridePrice"
             class="rounded-[var(--radius-lg)] border border-info/25 bg-info-soft p-3 text-sm text-info"

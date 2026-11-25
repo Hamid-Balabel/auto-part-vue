@@ -1,4 +1,7 @@
+import { en as debtAging } from '@/modules/reports/debtAgingTranslations'
+
 export default {
+  debtAging,
   app: {
     name: "Auto Part Admin",
     tagline: "Inventory and sales",
@@ -705,6 +708,7 @@ export default {
       cash: "Cash",
       card: "Card",
       partial: "Partial payment",
+      credit: "On credit",
     },
     initialPaidAmount: "Amount paid now",
     initialPaymentMethod: "First payment method",

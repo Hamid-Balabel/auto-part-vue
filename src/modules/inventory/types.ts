@@ -48,6 +48,8 @@ export interface Party {
   name: string;
   phone?: string | null;
   email?: string | null;
+  credit_policy?: 'warn' | 'block' | null;
+  credit_limit?: string | null;
   is_active: boolean;
   classifications: PartyClassification[];
   creator?: {
@@ -68,6 +70,8 @@ export interface PartyPayload {
   email?: string | null;
   is_active: boolean;
   classifications: PartyClassification[];
+  credit_policy?: 'warn' | 'block' | null;
+  credit_limit?: string | null;
 }
 
 export interface PartyListQuery extends ListQuery {

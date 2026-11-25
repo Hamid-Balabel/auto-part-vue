@@ -24,6 +24,7 @@ import DateInput from '@/components/forms/DateInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import DebtAgingPanel from '../components/DebtAgingPanel.vue'
 import ReportRankingCard from '../components/ReportRankingCard.vue'
 import { getReport } from '../api'
 import type { ReportPage, ReportPayload } from '../types'
@@ -48,7 +49,7 @@ interface SectionPresentation {
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const activeTab = ref<ReportPage>(route.query.tab === 'user' ? 'user' : 'product')
+const activeTab = ref<ReportPage>(route.query.tab === 'user' || route.query.tab === 'debt_aging' ? route.query.tab : 'product')
 const start = ref(typeof route.query.start === 'string' ? route.query.start : '')
 const end = ref(typeof route.query.end === 'string' ? route.query.end : '')
 const loading = ref(false)
@@ -59,6 +60,7 @@ let requestNumber = 0
 const tabs: Array<{ key: ReportPage; labelKey: string; icon: Component }> = [
   { key: 'product', labelKey: 'reports.productTab', icon: markRaw(PackageSearch) },
   { key: 'user', labelKey: 'reports.userTab', icon: markRaw(UsersRound) },
+  { key: 'debt_aging', labelKey: 'debtAging.title', icon: markRaw(CalendarRange) },
 ]
 
 const presentations: Record<ReportPage, SectionPresentation[]> = {
@@ -76,6 +78,7 @@ const presentations: Record<ReportPage, SectionPresentation[]> = {
     { icon: markRaw(UserRoundPlus), descriptionKey: 'reports.sections.userItems', primaryKey: 'user_name', metricKey: 'product_items_count', chartType: 'bar' },
     { icon: markRaw(ArrowRightLeft), descriptionKey: 'reports.sections.userTransfers', primaryKey: 'user_name', metricKey: 'transferred_quantity', secondaryKeys: ['transfers_count'], chartType: 'donut' },
   ],
+  debt_aging: [],
 }
 
 const currentReport = computed(() => reports.value[activeTab.value])
@@ -105,20 +108,23 @@ function formatCardValue(value: string | number, key: string): string {
 }
 
 async function loadReport(force = false): Promise<void> {
-  if (reports.value[activeTab.value] && !force) return
-
+  const page = activeTab.value
   const currentRequest = ++requestNumber
-  loading.value = true
   error.value = ''
+  if (page === 'debt_aging' || (reports.value[page] && !force)) {
+    loading.value = false
+    return
+  }
+  loading.value = true
 
   try {
     const payload = await getReport({
-      page: activeTab.value,
+      page,
       start: start.value || undefined,
       end: end.value || undefined,
     })
     if (currentRequest === requestNumber) {
-      reports.value = { ...reports.value, [activeTab.value]: payload }
+      reports.value = { ...reports.value, [page]: payload }
     }
   } catch (requestError) {
     if (currentRequest === requestNumber) {
@@ -155,7 +161,7 @@ async function clearFilters(): Promise<void> {
 async function syncQuery(): Promise<void> {
   await router.replace({
     query: {
-      tab: activeTab.value === 'user' ? 'user' : undefined,
+      tab: activeTab.value === 'product' ? undefined : activeTab.value,
       start: start.value || undefined,
       end: end.value || undefined,
     },
@@ -168,7 +174,7 @@ onMounted(() => loadReport())
 <template>
   <PageHeader v-if="!embedded" :title="t('reports.title')" :description="t('reports.description')">
     <template #actions>
-      <BaseButton variant="outline" :loading="loading" @click="loadReport(true)">
+      <BaseButton v-if="activeTab !== 'debt_aging'" variant="outline" :loading="loading" @click="loadReport(true)">
         <RefreshCw class="size-4" />
         {{ t('actions.refresh') }}
       </BaseButton>
@@ -192,7 +198,7 @@ onMounted(() => loadReport())
       </button>
     </div>
 
-    <form class="grid gap-4 p-5 md:grid-cols-[1fr_1fr_auto] md:items-end" @submit.prevent="applyFilters">
+    <form v-if="activeTab !== 'debt_aging'" class="grid gap-4 p-5 md:grid-cols-[1fr_1fr_auto] md:items-end" @submit.prevent="applyFilters">
       <DateInput id="report-start" v-model="start" :label="t('reports.startDate')" />
       <DateInput id="report-end" v-model="end" :label="t('reports.endDate')" />
       <div class="flex flex-wrap gap-2">
@@ -207,7 +213,8 @@ onMounted(() => loadReport())
     </form>
   </section>
 
-  <div v-if="error" class="mb-6 flex flex-col gap-3 rounded-[var(--radius-lg)] border border-danger/25 bg-danger/5 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between">
+  <DebtAgingPanel v-if="activeTab === 'debt_aging'" />
+  <div v-else-if="error" class="mb-6 flex flex-col gap-3 rounded-[var(--radius-lg)] border border-danger/25 bg-danger/5 p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between">
     <span>{{ error }}</span>
     <BaseButton size="sm" variant="outline" @click="loadReport(true)">{{ t('actions.refresh') }}</BaseButton>
   </div>

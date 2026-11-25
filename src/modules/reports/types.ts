@@ -1,4 +1,6 @@
-export type ReportPage = 'product' | 'user'
+import type { PaginationMeta } from '@/types/api'
+
+export type ReportPage = 'product' | 'user' | 'debt_aging'
 
 export interface ReportColumn {
   title: string
@@ -14,6 +16,7 @@ export interface ReportTable {
   title: string
   data: ReportRow[]
   columns: ReportColumn[]
+  pagination?: PaginationMeta
   size: {
     cols: string
     md: string
@@ -55,6 +58,12 @@ export interface ReportPayload {
 }
 
 export interface ReportQuery {
+  as_of?: string
+  branch_id?: number
+  party_id?: number
+  debt_side?: 'receivable' | 'payable'
+  bucket?: string
+  debt_page?: number
   page: ReportPage
   start?: string
   end?: string

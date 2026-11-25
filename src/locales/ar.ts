@@ -1,4 +1,7 @@
+import { ar as debtAging } from '@/modules/reports/debtAgingTranslations'
+
 export default {
+  debtAging,
   app: {
     name: "إدارة قطع الغيار",
     tagline: "المخزون والمبيعات",
@@ -686,7 +689,7 @@ export default {
     pricePermissionRequired:
       "تعديل سعر بيع العنصر يتطلب صلاحية override-price-order.",
     priceLockedByPayments: "أسعار البيع وخصومات الأسطر للقراءة فقط لأن الطلب مرتبط بأقساط.",
-    salePaymentModes: { cash: "نقدي", card: "بطاقة", partial: "دفع جزئي" },
+    salePaymentModes: { cash: "نقدي", card: "بطاقة", partial: "دفع جزئي", credit: "بيع آجل" },
     initialPaidAmount: "المبلغ المدفوع الآن",
     initialPaymentMethod: "طريقة الدفعة الأولى",
     paymentPermissionRequired:

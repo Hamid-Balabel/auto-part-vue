@@ -1,3 +1,4 @@
+import type { CreditPreview } from './partyCredit'
 import { http, unwrapData } from "@/api/http";
 import { toFormData } from "@/api/formData";
 import type { ApiEnvelope, ListQuery, Paginated } from "@/types/api";
@@ -522,4 +523,8 @@ export async function purchaseStockBulk(
     payload,
   );
   return unwrapData(response);
+}
+
+export async function getPartyCredit(party: number): Promise<CreditPreview> {
+  return unwrapData(await http.get<ApiEnvelope<CreditPreview>>(`/parties/${party}/credit-preview`))
 }

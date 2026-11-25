@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import BaseSelect from '@/components/forms/BaseSelect.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import BaseCheckbox from '@/components/forms/BaseCheckbox.vue'
 import BooleanField from '@/components/forms/BooleanField.vue'
 import FormInput from '@/components/forms/FormInput.vue'
@@ -20,6 +22,10 @@ const router = useRouter()
 const { t } = useI18n()
 const toast = useToastStore()
 const permissions = useResourcePermissions('party')
+const { can } = usePermissions()
+const creditLimit = ref('')
+const creditPolicy = ref<'warn' | 'block' | null>(null)
+const creditOptions = computed(() => (['warn', 'block'] as const).map(value => ({ value, label: t(`debtAging.${value}`) })))
 const loading = ref(false)
 const saving = ref(false)
 const errors = ref<Record<string, string[]>>({})
@@ -40,6 +46,8 @@ async function loadRecord() {
     form.phone = digitsOnly(party.phone ?? '')
     form.is_active = normalizeBoolean(party.is_active, true)
     form.classifications = [...party.classifications]
+    creditLimit.value = party.credit_limit ?? ''
+    creditPolicy.value = party.credit_policy ?? null
   } catch (error) {
     if (error instanceof ApiError) errorMessage.value = error.message
   } finally { loading.value = false }
@@ -48,6 +56,10 @@ async function submit() {
   saving.value = true; errors.value = {}; errorMessage.value = ''
   try {
     const payload: PartyPayload = { name: form.name, email: form.email || null, phone: form.phone || null, is_active: form.is_active, classifications: form.classifications }
+    if (can('manage-credit-party')) {
+      payload.credit_policy = form.classifications.includes('customer') ? creditPolicy.value : null
+      payload.credit_limit = payload.credit_policy ? creditLimit.value : null
+    }
     if (props.id) await updateParty(props.id, payload); else await createParty(payload)
     toast.success(t('crud.saved'))
     await router.push({ name: 'parties.index' })
@@ -65,6 +77,10 @@ onMounted(loadRecord)
       <FormInput id="party_phone" v-model="form.phone" :label="t('admin.phone')" inputmode="numeric" pattern="[0-9]*" :maxlength="DEFAULT_PARTY_PHONE_DIGITS" :help="t('phone.exactLength', { length: DEFAULT_PARTY_PHONE_DIGITS })" :error="errors.phone?.[0]" autocomplete="tel" />
       <FormInput id="party_email" v-model="form.email" :label="t('admin.email')" type="email" :error="errors.email?.[0]" autocomplete="email" />
       <BooleanField id="party_status" v-model="form.is_active" :label="t('dataEntry.status')" :on-label="t('dataEntry.active')" :off-label="t('dataEntry.inactive')" :error="errors.is_active?.[0]" />
+      <template v-if="can('manage-credit-party') && form.classifications.includes('customer')">
+        <BaseSelect id="party_credit_policy" v-model="creditPolicy" :label="t('debtAging.policy')" :options="creditOptions" :error="errors.credit_policy?.[0]" clearable />
+        <FormInput v-if="creditPolicy" id="party_credit_limit" v-model="creditLimit" :label="t('debtAging.limit')" type="number" min="0" step="0.01" required :error="errors.credit_limit?.[0]" />
+      </template>
       <fieldset class="rounded-[var(--radius-lg)] border border-border p-4 md:col-span-2">
         <legend class="px-1 text-sm font-semibold text-text">{{ t('parties.classifications') }}</legend>
         <div class="mt-3 flex flex-wrap gap-4">

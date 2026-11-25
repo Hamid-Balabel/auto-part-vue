@@ -11,7 +11,7 @@ export type OrderStatus =
   'pending' | 'paid' | 'completed' | 'cancelled' | 'refunded'
 export type PaymentStatus = 'pending' | 'partial' | 'paid'
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
-export type QuickSalePaymentMode = 'cash' | 'card' | 'partial'
+export type QuickSalePaymentMode = 'cash' | 'card' | 'partial' | 'credit'
 
 export interface CartLine {
   id: number
@@ -145,6 +145,7 @@ export interface OrderLog {
 }
 
 export interface Order {
+  credit_warning?: import('@/modules/inventory/partyCredit').CreditPreview
   id: number
   invoice_no: string
   total: number | string
@@ -219,6 +220,9 @@ export interface QuickSaleLine {
 }
 
 export interface OrderCreatePayload {
+  credit_override_reason?: string
+  credit_due_date?: string
+  initial_payment?: { mode: 'full' | 'partial'; amount?: string | number; treasury_id?: number }
   invoice_no: string
   party_id: number
   payment_method: PaymentMethod
