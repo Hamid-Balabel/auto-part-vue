@@ -608,6 +608,7 @@ export default {
       "بيانات العميل والعناصر وجدول الدفع والإجماليات وسجل الحالة من نقطة العرض.",
     invoice: "فاتورة",
     invoicePreview: "معاينة الفاتورة",
+    invoiceBranches: "فروع الفاتورة",
     printInvoice: "طباعة الفاتورة",
     payment: "الدفع",
     backToOrders: "العودة للطلبات",

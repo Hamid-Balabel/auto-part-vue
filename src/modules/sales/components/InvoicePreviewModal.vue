@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Printer, X } from '@lucide/vue'
+import { Phone, Printer, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import MoneyDisplay from '@/components/ui/MoneyDisplay.vue'
 import ProductItemIdentity from './ProductItemIdentity.vue'
-import { useInvoiceBranding } from '../composables/useInvoiceBranding'
+import { resolveBranchName, useInvoiceBranding } from '../composables/useInvoiceBranding'
+import type { Branch } from '@/modules/inventory/types'
 import type { Order } from '../types'
 
 const props = defineProps<{
@@ -19,6 +20,19 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const { branding, ensureBrandingLoaded } = useInvoiceBranding(locale)
+const branches = computed(() => {
+  const used = new Map<number, Branch>()
+  for (const item of props.order?.items ?? []) {
+    const branch = item.warehouse?.branch
+    if (branch) used.set(branch.id, branch)
+  }
+  return [...used.values()]
+})
+const branchTitle = computed(() => {
+  if (branches.value.length > 1) return t('sales.invoiceBranches')
+  return resolveBranchName(branches.value[0] ?? null, locale.value) ||
+    branding.value.branchName || t('inventory.currentBranch')
+})
 
 const customerPhone = computed(() => {
   if (props.order?.party?.phone) {
@@ -106,13 +120,26 @@ onBeforeUnmount(() => {
                 {{ t('sales.invoice') }}
               </p>
               <h1 class="mt-2 text-3xl font-black text-slate-950">
-                {{ branding.branchName || t('inventory.currentBranch') }}
+                {{ branchTitle }}
               </h1>
               <div class="mt-2 space-y-1 text-sm text-slate-600">
                 <p v-if="branding.companyName">{{ branding.companyName }}</p>
                 <p v-if="branding.address">{{ branding.address }}</p>
-                <p v-if="branding.phone">{{ t('admin.phone') }}: {{ branding.phone }}</p>
+                <p v-if="branding.phone && !branches.some((branch) => branch.phone === branding.phone)">
+                  {{ t('admin.phone') }}: <bdi dir="ltr">{{ branding.phone }}</bdi>
+                </p>
               </div>
+              <ul v-if="branches.length > 1 || branches[0]?.phone" class="mt-3 flex flex-wrap gap-2">
+                <li
+                  v-for="branch in branches"
+                  :key="branch.id"
+                  class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-700"
+                >
+                  <Phone v-if="branch.phone" class="size-4 shrink-0" aria-hidden="true" />
+                  <span>{{ branches.length === 1 ? t('admin.phone') : resolveBranchName(branch, locale) }}</span>
+                  <bdi v-if="branch.phone" dir="ltr" class="font-semibold tabular-nums text-slate-950">{{ branch.phone }}</bdi>
+                </li>
+              </ul>
             </div>
             <div class="rounded-2xl bg-slate-100 p-4 text-sm sm:min-w-56">
               <div class="flex justify-between gap-4">

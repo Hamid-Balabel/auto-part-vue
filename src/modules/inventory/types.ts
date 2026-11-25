@@ -120,6 +120,7 @@ export interface Branch {
   name: string | null;
   translation_name: TranslationMap;
   address?: string | null;
+  phone?: string | null;
   is_current: boolean;
   is_active: boolean;
   creator?: {

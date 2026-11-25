@@ -620,6 +620,7 @@ export default {
       "Customer, items, payment schedule, totals, and status history from the show endpoint.",
     invoice: "Invoice",
     invoicePreview: "Invoice preview",
+    invoiceBranches: "Invoice branches",
     printInvoice: "Print invoice",
     payment: "Payment",
     backToOrders: "Back to orders",
