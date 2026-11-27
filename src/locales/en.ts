@@ -1,6 +1,9 @@
 import { en as debtAging } from '@/modules/reports/debtAgingTranslations'
 
+import { en as invoiceReturns } from '@/modules/sales/invoiceReturnTranslations'
+
 export default {
+  invoiceReturns,
   debtAging,
   app: {
     name: "Auto Part Admin",
@@ -790,7 +793,7 @@ export default {
       warehouseUnavailable: "The selected warehouse has no available stock.",
       stockExceeded: "Quantity cannot exceed stock in the selected warehouse.",
     },
-    paymentMethods: { cash: "Cash", card: "Card", transfer: "Bank transfer" },
+    paymentMethods: { cash: "Cash", card: "Card", transfer: "Bank transfer", return_credit: "Return credit" },
     statuses: {
       pending: "Pending",
       partial: "Partially paid",

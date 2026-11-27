@@ -71,7 +71,7 @@ export interface Installment {
   due_date?: string | null
   paid_at?: string | null
   status: 'pending' | 'paid' | 'overdue' | 'partial'
-  payment_method: PaymentMethod
+  payment_method: PaymentMethod | 'return_credit'
   order?: Order | null
   creator?: { id?: number; name?: string | null; email?: string | null } | null
   created_at?: string | null
@@ -158,6 +158,8 @@ export interface Order {
   payment_status: PaymentStatus
   display_payment_status?: string
   stock_restored_at?: string | null
+  has_active_returns?: boolean
+  returns_amount?: string
   customer_id: number | null
   party_id?: number | null
   customer?: Customer | null

@@ -1,6 +1,9 @@
 import { ar as debtAging } from '@/modules/reports/debtAgingTranslations'
 
+import { ar as invoiceReturns } from '@/modules/sales/invoiceReturnTranslations'
+
 export default {
+  invoiceReturns,
   debtAging,
   app: {
     name: "إدارة قطع الغيار",
@@ -768,7 +771,7 @@ export default {
       warehouseUnavailable: "المخزن المحدد لا يحتوي على مخزون متاح.",
       stockExceeded: "يجب ألا تتجاوز الكمية المخزون المتاح في المخزن المحدد.",
     },
-    paymentMethods: { cash: "نقدي", card: "بطاقة", transfer: "تحويل بنكي" },
+    paymentMethods: { cash: "نقدي", card: "بطاقة", transfer: "تحويل بنكي", return_credit: "رصيد من مرتجع" },
     statuses: {
       pending: "معلق",
       partial: "مدفوع جزئيًا",

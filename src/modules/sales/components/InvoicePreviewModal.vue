@@ -211,6 +211,10 @@ onBeforeUnmount(() => {
                 <dt class="text-slate-600">{{ t('sales.total') }}</dt>
                 <dd class="font-bold"><MoneyDisplay :value="order.total" currency="EGP" /></dd>
               </div>
+              <div v-if="Number(order.returns_amount) > 0" class="flex items-center justify-between gap-4 py-1">
+                <dt class="text-slate-600">{{ t('invoiceReturns.amount') }}</dt>
+                <dd><MoneyDisplay :value="order.returns_amount" currency="EGP" /></dd>
+              </div>
               <div class="flex items-center justify-between gap-4 py-1">
                 <dt class="text-slate-600">{{ t('sales.paidAmount') }}</dt>
                 <dd class="font-bold"><MoneyDisplay :value="order.paid_amount" currency="EGP" /></dd>

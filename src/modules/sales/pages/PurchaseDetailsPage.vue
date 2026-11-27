@@ -12,6 +12,7 @@ import MoneyDisplay from '@/components/ui/MoneyDisplay.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ProductItemIdentity from '../components/ProductItemIdentity.vue'
 import InstallmentPlanDialog from '../components/InstallmentPlanDialog.vue'
+import InvoiceReturnsSection from '../components/InvoiceReturnsSection.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useToastStore } from '@/stores/toast'
 import { getPurchase, payInstallment } from '../api'
@@ -50,7 +51,7 @@ const paymentMethodOptions = computed(() => (['cash', 'card', 'transfer'] as Pay
 function formatDate(value?: string | null, withTime = false) { return value ? new Intl.DateTimeFormat(locale.value, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(new Date(value)) : '—' }
 async function load() { loading.value = true; errorMessage.value = ''; try { purchase.value = await getPurchase(props.id) } catch (e) { errorMessage.value = e instanceof ApiError ? e.message : t('details.failedToLoad') } finally { loading.value = false } }
 function warehouseStocks(batch: ProductItemBatch) { return (batch.warehouse_stocks ?? []).map((stock) => `#${stock.warehouse_id}: ${stock.remaining_quantity}/${stock.original_quantity}`).join(' · ') || '—' }
-function openPayDialog() { if (!payableInstallment.value) return; payMethod.value = (payableInstallment.value.payment_method as PaymentMethod) || (purchase.value?.payment_method as PaymentMethod) || 'cash'; payErrors.value = {}; payErrorMessage.value = ''; payOpen.value = true }
+function openPayDialog() { if (!payableInstallment.value) return; payMethod.value = payableInstallment.value.payment_method === 'return_credit' ? 'cash' : payableInstallment.value.payment_method; payErrors.value = {}; payErrorMessage.value = ''; payOpen.value = true }
 async function submitPayment() { if (paying.value || !payableInstallment.value) return; paying.value = true; payErrors.value = {}; payErrorMessage.value = ''; try { await payInstallment(payableInstallment.value.id, { amount: payableInstallment.value.remaining_amount ?? payableInstallment.value.amount, payment_method: payMethod.value }); toast.success(t('sales.installmentPaid')); payOpen.value = false; await load() } catch (e) { if (e instanceof ApiError) { payErrors.value = e.errors ?? {}; payErrorMessage.value = e.message; if ([404, 409].includes(e.statusCode ?? 0)) await load() } else payErrorMessage.value = t('sales.paymentFailed') } finally { paying.value = false } }
 onMounted(async () => { await load(); if (route.query.plan === '1' && canGeneratePlan.value) planOpen.value = true })
 </script>
@@ -63,6 +64,7 @@ onMounted(async () => { await load(); if (route.query.plan === '1' && canGenerat
     <DetailsSection :title="t('purchases.batches')"><DataTable :columns="batchColumns" :rows="purchase.batches ?? []"><template #cell-product_item="{ row }"><ProductItemIdentity :item="row.product_item ?? null" /><span v-if="!row.product_item">#{{ row.product_item_id }}</span></template><template #cell-purchase_price="{ value }"><MoneyDisplay :value="value as string" currency="EGP" /></template><template #cell-total_original_quantity="{ value }">{{ value ?? '—' }}</template><template #cell-total_remaining_quantity="{ value }">{{ value ?? '—' }}</template><template #cell-warehouse_stocks="{ row }">{{ warehouseStocks(row) }}</template><template #cell-purchased_at="{ value }">{{ formatDate(value as string) }}</template></DataTable></DetailsSection>
     <DetailsSection :title="t('sales.installmentsTitle')"><DataTable :columns="installmentColumns" :rows="purchase.installments ?? []"><template #cell-amount="{ value }"><MoneyDisplay :value="value as string" currency="EGP" /></template><template #cell-settled_amount="{ value }"><MoneyDisplay :value="value as string" currency="EGP" /></template><template #cell-remaining_amount="{ value }"><MoneyDisplay :value="value as string" currency="EGP" /></template><template #cell-due_date="{ value }">{{ formatDate(value as string) }}</template><template #cell-status="{ value }">{{ t(`sales.statuses.${value}`) }}</template></DataTable></DetailsSection>
   </div>
+  <InvoiceReturnsSection v-if="purchase" :key="purchase.id" source="purchase" :invoice-id="purchase.id" :paid-amount="purchase.paid_amount" @changed="load" />
   <InstallmentPlanDialog :open="planOpen" source-type="purchase" :source-id="purchase?.id ?? null" :total="purchase?.total ?? 0" @close="planOpen = false" @success="async () => { toast.success(t('sales.installmentPlanCreated')); planOpen = false; await load() }" />
   <Teleport to="body">
     <div v-if="payOpen && payableInstallment" class="fixed inset-0 z-50 flex items-center justify-center bg-text/55 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">

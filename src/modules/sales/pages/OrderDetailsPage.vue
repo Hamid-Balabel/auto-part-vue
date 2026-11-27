@@ -29,6 +29,7 @@ import ProductItemIdentity from '../components/ProductItemIdentity.vue'
 import SalesStatusBadge from '../components/SalesStatusBadge.vue'
 import AddPaymentDialog from '../components/AddPaymentDialog.vue'
 import InvoicePreviewModal from '../components/InvoicePreviewModal.vue'
+import InvoiceReturnsSection from '../components/InvoiceReturnsSection.vue'
 import InstallmentPlanDialog from '../components/InstallmentPlanDialog.vue'
 import PaymentSummary from '../components/PaymentSummary.vue'
 import PaymentsHistory from '../components/PaymentsHistory.vue'
@@ -58,7 +59,7 @@ const canAddPayment = computed(
 const statusButtons = computed(() => order.value?.buttons ?? [])
 const canGeneratePlan = computed(() => Boolean(order.value) && can('create-installment') && !order.value!.installments?.length && !['cancelled', 'refunded'].includes(order.value!.status) && Number(order.value!.total) > 0)
 const canEditOrder = computed(
-  () => order.value?.status === 'pending' && can('update-order'),
+  () => order.value?.status === 'pending' && !order.value.has_active_returns && can('update-order'),
 )
 const orderGrossSubtotal = computed(() =>
   (order.value?.items ?? []).reduce(
@@ -300,6 +301,7 @@ onMounted(load)
         <OrderSummary
           :subtotal="orderGrossSubtotal"
           :discount="orderDiscountTotal"
+          :returns-amount="order.returns_amount"
           :total="order.total"
           :paid="order.paid_amount"
           :remaining="order.remaining_amount"
@@ -378,6 +380,8 @@ onMounted(load)
           </table>
         </div>
       </DetailsSection>
+
+      <InvoiceReturnsSection :key="order.id" source="order" :invoice-id="order.id" :paid-amount="order.paid_amount" @changed="load" />
 
       <DetailsSection class="min-w-0" :title="t('sales.payments')">
         <PaymentSummary :order="order" />
