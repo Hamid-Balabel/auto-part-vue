@@ -1,9 +1,12 @@
+import { en as bank } from '@/modules/treasury/bankTranslations'
+
 import { en as stockCounts } from '@/modules/inventory/stockCountTranslations'
 import { en as debtAging } from '@/modules/reports/debtAgingTranslations'
 
 import { en as invoiceReturns } from '@/modules/sales/invoiceReturnTranslations'
 
 export default {
+  bank,
   stockCounts,
   invoiceReturns,
   debtAging,

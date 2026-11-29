@@ -44,6 +44,7 @@ interface NavItem {
   module?: string;
   permission: PermissionRequirement;
   permissionAll?: string[];
+  rootOrAdminOnly?: boolean;
 }
 
 interface NavGroup {
@@ -51,6 +52,7 @@ interface NavGroup {
     | "dataEntry"
     | "warehouses"
     | "sales"
+    | "treasury"
     | "reports"
     | "users"
     | "settings";
@@ -69,6 +71,7 @@ const openGroups = ref<Record<NavGroup["key"], boolean>>({
   dataEntry: false,
   warehouses: false,
   sales: false,
+  treasury: false,
   reports: false,
   users: false,
   settings: false,
@@ -277,6 +280,15 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    key: "treasury",
+    labelKey: "bank.management",
+    icon: CreditCard,
+    items: [
+      { labelKey: "bank.accounts", icon: CreditCard, route: "bank-accounts.index", permission: [], rootOrAdminOnly: true },
+      { labelKey: "bank.receipts", icon: ClipboardList, route: "bank-receipts.index", permission: [], rootOrAdminOnly: true },
+    ],
+  },
+  {
     key: "reports",
     labelKey: "nav.reports",
     icon: BarChart3,
@@ -329,6 +341,7 @@ const visibleNavGroups = computed(() =>
       ...group,
       items: group.items.filter(
         (item) =>
+          (!item.rootOrAdminOnly || isRootOrAdmin(auth.user)) &&
           can(item.permission) &&
           (!item.permissionAll ||
             item.permissionAll.every((permission) => can(permission))),

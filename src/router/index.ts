@@ -4,6 +4,7 @@ import { dataEntryRoutes } from '@/modules/data-entry/routes'
 import { inventoryRoutes } from '@/modules/inventory/routes'
 import { salesRoutes } from '@/modules/sales/routes'
 import { reportRoutes } from '@/modules/reports/routes'
+import { treasuryRoutes } from '@/modules/treasury/routes'
 import { useAuthStore } from '@/stores/auth'
 import { defaultAuthenticatedRoute, isRootOrAdmin } from '@/utils/authNavigation'
 import { hasPermission } from '@/utils/permissions'
@@ -30,6 +31,7 @@ const routes: RouteRecordRaw[] = [
       ...salesRoutes,
       ...reportRoutes,
       ...adminRoutes,
+      ...treasuryRoutes,
       {
         path: 'modules/:module',
         name: 'module-placeholder',
@@ -71,6 +73,10 @@ router.beforeEach(async (to) => {
 
   if (to.name === 'dashboard' && !isRootOrAdmin(auth.user)) {
     return defaultAuthenticatedRoute(auth.user)
+  }
+
+  if (to.meta.rootOrAdminOnly && !isRootOrAdmin(auth.user)) {
+    return { name: 'forbidden' }
   }
 
   const requiredPermission = to.meta.permission as string | string[] | undefined
