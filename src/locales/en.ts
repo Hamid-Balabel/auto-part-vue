@@ -1,8 +1,10 @@
+import { en as stockCounts } from '@/modules/inventory/stockCountTranslations'
 import { en as debtAging } from '@/modules/reports/debtAgingTranslations'
 
 import { en as invoiceReturns } from '@/modules/sales/invoiceReturnTranslations'
 
 export default {
+  stockCounts,
   invoiceReturns,
   debtAging,
   app: {
@@ -98,6 +100,11 @@ export default {
     description: "A structured view of product performance and user activity based on actual system records.",
     productTab: "Product Reports",
     userTab: "User Reports",
+    operatingCostsNote: "Expenses count on their expense date and salaries on the last day of their period. Payments may occur on a different date.",
+    profitabilityTab: "Sales Profit",
+    unavailable: "Unavailable",
+    profitabilityCalculationNote: "Includes completed, fully paid orders by order date. Profit is net sales less the cost of goods sold, before operating expenses.",
+    profitabilityMissingCostNote: "Some sales have no recorded cost, so total profit is unavailable. The calculated figure covers sales with a recorded cost.",
     tabsLabel: "Report types",
     startDate: "From date",
     endDate: "To date",

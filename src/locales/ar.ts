@@ -1,8 +1,10 @@
+import { ar as stockCounts } from '@/modules/inventory/stockCountTranslations'
 import { ar as debtAging } from '@/modules/reports/debtAgingTranslations'
 
 import { ar as invoiceReturns } from '@/modules/sales/invoiceReturnTranslations'
 
 export default {
+  stockCounts,
   invoiceReturns,
   debtAging,
   app: {
@@ -97,6 +99,11 @@ export default {
     description: "رؤية مرتبة لأداء المنتجات ونشاط المستخدمين اعتماداً على البيانات الفعلية المسجلة في النظام.",
     productTab: "تقارير المنتجات",
     userTab: "تقارير المستخدمين",
+    operatingCostsNote: "تدخل المصروفات حسب تاريخها، والرواتب حسب آخر يوم في فترتها. يمكن دفعها في يوم آخر.",
+    profitabilityTab: "ربح المبيعات",
+    unavailable: "غير متاح",
+    profitabilityCalculationNote: "يشمل الطلبات المكتملة والمدفوعة حسب تاريخ تسجيل البيع. الربح هنا هو صافي البيع بعد خصم تكلفة البضاعة، وقبل مصروفات التشغيل.",
+    profitabilityMissingCostNote: "بعض المبيعات تكلفتها غير مسجلة، لذلك الربح الكلي غير متاح. الرقم المحسوب يخص المبيعات اللي لها تكلفة مسجلة فقط.",
     tabsLabel: "أنواع التقارير",
     startDate: "من تاريخ",
     endDate: "إلى تاريخ",

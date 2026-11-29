@@ -26,6 +26,7 @@ const props = withDefaults(defineProps<{
   searchPlaceholder?: string
   emptyText?: string
   searchable?: boolean
+  remoteSearch?: boolean
   multiple?: boolean
   clearable?: boolean
   disabled?: boolean
@@ -79,7 +80,7 @@ const isSelected = (value: SelectValue) => selectedValues.value.some((selected) 
 const selectedOptions = computed(() => normalizedOptions.value.filter((option) => isSelected(option.value)))
 const filteredOptions = computed(() => {
   const normalizedQuery = query.value.trim().toLowerCase()
-  if (!normalizedQuery) return normalizedOptions.value
+  if (!normalizedQuery || props.remoteSearch) return normalizedOptions.value
   return normalizedOptions.value.filter((option) => [option.label, option.description, option.meta, option.searchText]
     .filter(Boolean)
     .some((value) => String(value).toLowerCase().includes(normalizedQuery)))
@@ -164,6 +165,7 @@ function moveActive(direction: 1 | -1) {
 }
 
 function selectActive() {
+  if (props.loading) return
   const option = filteredOptions.value[activeIndex.value]
   if (option) selectOption(option)
 }
@@ -176,6 +178,9 @@ function onDocumentPointerDown(event: PointerEvent) {
 watch(query, (value) => {
   activeIndex.value = filteredOptions.value.length ? 0 : -1
   emit('search', value)
+})
+watch(() => props.loading, (value) => {
+  if (!value && open.value && props.remoteSearch) activeIndex.value = filteredOptions.value.length ? 0 : -1
 })
 watch(open, (value) => {
   if (value) document.addEventListener('pointerdown', onDocumentPointerDown)

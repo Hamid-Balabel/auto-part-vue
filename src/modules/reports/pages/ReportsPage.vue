@@ -48,8 +48,10 @@ interface SectionPresentation {
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
-const activeTab = ref<ReportPage>(route.query.tab === 'user' || route.query.tab === 'debt_aging' ? route.query.tab : 'product')
+const { t, locale } = useI18n()
+const activeTab = ref<ReportPage>(
+  route.query.tab === 'user' || route.query.tab === 'profitability' || route.query.tab === 'debt_aging' ? route.query.tab : 'product',
+)
 const start = ref(typeof route.query.start === 'string' ? route.query.start : '')
 const end = ref(typeof route.query.end === 'string' ? route.query.end : '')
 const loading = ref(false)
@@ -60,6 +62,7 @@ let requestNumber = 0
 const tabs: Array<{ key: ReportPage; labelKey: string; icon: Component }> = [
   { key: 'product', labelKey: 'reports.productTab', icon: markRaw(PackageSearch) },
   { key: 'user', labelKey: 'reports.userTab', icon: markRaw(UsersRound) },
+  { key: 'profitability', labelKey: 'reports.profitabilityTab', icon: markRaw(CircleDollarSign) },
   { key: 'debt_aging', labelKey: 'debtAging.title', icon: markRaw(CalendarRange) },
 ]
 
@@ -78,11 +81,33 @@ const presentations: Record<ReportPage, SectionPresentation[]> = {
     { icon: markRaw(UserRoundPlus), descriptionKey: 'reports.sections.userItems', primaryKey: 'user_name', metricKey: 'product_items_count', chartType: 'bar' },
     { icon: markRaw(ArrowRightLeft), descriptionKey: 'reports.sections.userTransfers', primaryKey: 'user_name', metricKey: 'transferred_quantity', secondaryKeys: ['transfers_count'], chartType: 'donut' },
   ],
+  profitability: [],
   debt_aging: [],
 }
 
 const currentReport = computed(() => reports.value[activeTab.value])
 const currentSections = computed(() => presentations[activeTab.value])
+const currentTables = computed(() => currentReport.value?.report.tables ?? [])
+const missingCostCount = computed(() => Number(
+  currentReport.value?.report.cards.data.find((card) => card.key === 'lines_without_cost')?.value ?? 0,
+))
+const currentCards = computed(() => {
+  const cards = currentReport.value?.report.cards.data ?? []
+  if (activeTab.value !== 'profitability') return cards
+  return cards.filter((card) => {
+    if (card.key === 'lines_without_cost') return false
+    if (['known_cost', 'known_gross_profit', 'sales_without_cost'].includes(card.key)) {
+      return missingCostCount.value > 0 && card.value != null
+    }
+    return true
+  })
+})
+const calculationNote = computed(() => ({
+  product: 'reports.productCalculationNote',
+  user: 'reports.userCalculationNote',
+  profitability: 'reports.profitabilityCalculationNote',
+  debt_aging: 'debtAging.reportNote',
+})[activeTab.value])
 const hasDateFilter = computed(() => Boolean(start.value || end.value))
 const cardIcons: Record<string, Component> = {
   active_products: markRaw(PackageSearch),
@@ -93,16 +118,22 @@ const cardIcons: Record<string, Component> = {
   completed_sales: markRaw(ShoppingBag),
   sales_value: markRaw(CircleDollarSign),
   sold_units: markRaw(Boxes),
+  net_sales: markRaw(CircleDollarSign),
+  cost_of_goods_sold: markRaw(Boxes),
+  gross_profit: markRaw(TrendingUp),
+  operating_expenses: markRaw(CircleDollarSign),
+  operating_result: markRaw(TrendingUp),
 }
 
 function isMoneyCard(key: string): boolean {
-  return key === 'sales_revenue' || key === 'sales_value'
+  return ['sales_revenue', 'sales_value', 'net_sales', 'cost_of_goods_sold', 'gross_profit', 'known_cost', 'known_gross_profit', 'sales_without_cost', 'operating_expenses', 'operating_result', 'stock_adjustment_value'].includes(key)
 }
 
-function formatCardValue(value: string | number, key: string): string {
-  const number = Number(value ?? 0)
-  return new Intl.NumberFormat(undefined, isMoneyCard(key)
-    ? { style: 'currency', currency: 'EGP', maximumFractionDigits: 1 }
+function formatCardValue(value: string | number | null, key: string): string {
+  if (value == null) return t('reports.unavailable')
+  const number = Number(value)
+  return new Intl.NumberFormat(locale.value, isMoneyCard(key)
+    ? { style: 'currency', currency: 'EGP' }
     : { maximumFractionDigits: 1 },
   ).format(Number.isFinite(number) ? number : 0)
 }
@@ -123,7 +154,8 @@ async function loadReport(force = false): Promise<void> {
       start: start.value || undefined,
       end: end.value || undefined,
     })
-    if (currentRequest === requestNumber) {
+    if (currentRequest === requestNumber && page === activeTab.value) {
+      if (!Array.isArray(payload.report?.cards?.data)) throw new Error('Invalid report cards')
       reports.value = { ...reports.value, [page]: payload }
     }
   } catch (requestError) {
@@ -230,8 +262,8 @@ onMounted(() => loadReport())
       <p class="text-xs text-text-muted">{{ t('reports.lastUpdatedNow') }}</p>
     </div>
 
-    <section class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <article v-for="card in currentReport.report.cards.data" :key="card.key" class="rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-sm">
+    <section class="mb-6 grid gap-3 sm:grid-cols-2" :class="activeTab === 'profitability' ? 'xl:grid-cols-3' : 'xl:grid-cols-4'">
+      <article v-for="card in currentCards" :key="card.key" class="rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-sm">
         <div class="flex items-center justify-between gap-3">
           <div class="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <component :is="cardIcons[card.key] ?? CircleGauge" class="size-5" />
@@ -244,12 +276,20 @@ onMounted(() => loadReport())
 
     <div class="mb-5 flex items-start gap-3 rounded-[var(--radius-lg)] border border-secondary/25 bg-secondary-soft/50 p-4 text-sm leading-6 text-text-muted">
       <CircleGauge class="mt-0.5 size-5 shrink-0 text-secondary-hover" />
-      <p>{{ activeTab === 'product' ? t('reports.productCalculationNote') : t('reports.userCalculationNote') }}</p>
+      <p>
+        {{ t(calculationNote) }}
+        <span v-if="currentCards.some((card) => card.key === 'operating_expenses')" class="mt-1 block">
+          {{ t('reports.operatingCostsNote') }}
+        </span>
+        <span v-if="activeTab === 'profitability' && missingCostCount" class="mt-1 block">
+          {{ t('reports.profitabilityMissingCostNote') }}
+        </span>
+      </p>
     </div>
 
-    <section class="grid gap-5 xl:grid-cols-2">
+    <section v-if="currentTables.length" class="grid gap-5 xl:grid-cols-2">
       <ReportRankingCard
-        v-for="(table, index) in currentReport.report.tables"
+        v-for="(table, index) in currentTables"
         :key="`${activeTab}-${table.title}`"
         :table="table"
         :icon="currentSections[index]?.icon ?? PackageSearch"
@@ -260,7 +300,7 @@ onMounted(() => loadReport())
         :money="currentSections[index]?.money"
         :chart-type="currentSections[index]?.chartType ?? 'bar'"
         :accent="index"
-        :class="index === currentReport.report.tables.length - 1 && index % 2 === 0 ? 'xl:col-span-2' : ''"
+        :class="index === currentTables.length - 1 && index % 2 === 0 ? 'xl:col-span-2' : ''"
       />
     </section>
   </template>

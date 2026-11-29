@@ -237,6 +237,19 @@ export const inventoryRoutes: RouteRecordRaw[] = [
     meta: { permission: "transfer-stock", permissionAll: ["read-stock"] },
   },
   {
+    path: "stocks/counts",
+    name: "stock-counts.index",
+    component: () => import("./pages/StockCountsIndexPage.vue"),
+    meta: { permission: "read-stock-count", titleKey: "stockCounts.title", sidebarRoute: "stock-counts.index" },
+  },
+  {
+    path: "stocks/counts/:id",
+    name: "stock-counts.show",
+    component: () => import("./pages/StockCountDetailsPage.vue"),
+    props: true,
+    meta: { permission: "read-stock-count", titleKey: "stockCounts.title", sidebarRoute: "stock-counts.index" },
+  },
+  {
     path: "stock-transfer-logs",
     name: "stock-transfer-logs.index",
     component: () => import("./pages/StockTransferLogsIndexPage.vue"),

@@ -229,6 +229,12 @@ const navGroups: NavGroup[] = [
         permissionAll: ["read-stock"],
       },
       {
+        labelKey: "stockCounts.title",
+          icon: ClipboardList,
+          route: "stock-counts.index",
+          permission: "read-stock-count",
+        },
+      {
         labelKey: "nav.stockTransferLogs",
         icon: ClipboardList,
         route: "stock-transfer-logs.index",

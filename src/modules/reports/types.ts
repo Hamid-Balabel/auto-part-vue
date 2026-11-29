@@ -1,6 +1,6 @@
 import type { PaginationMeta } from '@/types/api'
 
-export type ReportPage = 'product' | 'user' | 'debt_aging'
+export type ReportPage = 'product' | 'user' | 'profitability' | 'debt_aging'
 
 export interface ReportColumn {
   title: string
@@ -27,7 +27,7 @@ export interface ReportTable {
 export interface ReportCardItem {
   key: string
   label: string
-  value: string | number
+  value: string | number | null
   size: {
     cols: string
     md: string
@@ -46,7 +46,7 @@ export interface ReportPayload {
     title: string
     page: ReportPage
     cards: ReportCards
-    tables: ReportTable[]
+    tables?: ReportTable[]
   }
   filter: {
     page: ReportPage
